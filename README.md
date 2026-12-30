@@ -71,7 +71,7 @@ Model trained:
 - **Logistic Regression** (L2 penalty, balanced class weights)
   - Parameters: C ∈ {0.1, 1.0, 10.0}, solver='lbfgs'
 
-**Rationale**: The obesity label is linearly separable in PCA-reduced space, making logistic regression highly effective (ROC-AUC ≈ 1.0). It provides well-calibrated probabilities required for ROC and PR-AUC evaluation, avoiding overfitting compared to deeper tree models on this small binary task.
+**Rationale**: A simple, interpretable baseline that outputs probabilities. Its near-perfect score comes from the features, as explained in [Results](#why-two-of-the-scores-are-too-good).
 
 **Metrics**: Nested CV ROC-AUC, PR-AUC, confusion matrix, and calibration curves
 
@@ -84,13 +84,14 @@ Model trained:
 2. **PCA** with n_components=0.80 reduced 255 features to **48 principal components** explaining 80.4% of variance
 3. **KMeans** (k=4) clustered counties based on PCA-transformed data
 
-**Cluster Interpretation**: Clusters reflected real-world patterns:
-- High-income, low-food-insecurity counties
-- Rural high-poverty regions
-- Mixed-access urban/suburban areas
-- Transitional socioeconomic profiles
+| Cluster | Counties | Mean food insecurity | What sets it apart |
+|---|---|---|---|
+| 0 | 1,087 | 11.0% | Lower WIC, SNAP and school breakfast participation |
+| 1 | 1,022 | 14.2% | Higher assistance participation and child poverty |
+| 2 | 41 | 11.9% | Far more stores and restaurants |
+| 3 | 358 | 11.8% | More residents with low access to stores |
 
-Each cluster showed distinct average food insecurity levels, validating the clustering structure.
+Cluster 1 stands out on food insecurity. Clusters 2 and 3 differ in food environment but have almost the same food insecurity rate.
 
 ### 5. Feature Importance & Stability Analysis
 
@@ -99,13 +100,13 @@ Each cluster showed distinct average food insecurity levels, validating the clus
 - Tracked feature importance distributions
 - Computed mean, standard deviation, and coefficient of variation (CV)
 
-**Top stable features**:
+**Top features for food insecurity**:
 1. **PCT_WICWOMEN16** (0.66 ± 0.01): WIC participation among women
-2. **FOODINSEC_18_20** (0.17 ± 0.01): Historical food insecurity baseline
-3. **PCT_SBP17** (0.13 ± 0.01): School breakfast program participation
-4. **PCT_SNAP17** (0.05 ± 0.00): SNAP participation rate
+2. **FOODINSEC_18_20** (0.17 ± 0.01): Food insecurity rate, 2018–20
+3. **PCT_NSLP17** (0.04 ± 0.01): School lunch program participation
+4. **PCT_SNAP17** (0.02 ± 0.01): SNAP participation rate
 
-Low CV values (0.02–0.05) indicate stable, reproducible feature importance across resamples.
+Only the first two are stable across resamples (CV 0.02 and 0.05). From the third feature on, CV is about 0.3 or higher.
 
 ### 6. Model Validation & Uncertainty Quantification
 
@@ -113,46 +114,31 @@ Low CV values (0.02–0.05) indicate stable, reproducible feature importance acr
 - Evaluated final models on bootstrap samples
 - Computed confidence intervals (95% CI) for RMSE and ROC-AUC
 
-**Results**:
-- **Food Insecurity RMSE**: Mean ± CI
-- **Diabetes RMSE**: Mean ± CI
-- **Obesity ROC-AUC**: Mean ± CI
-
-Tight confidence intervals indicate stable, reliable predictions.
+| Metric | Mean | 95% interval |
+|---|---|---|
+| Food insecurity RMSE | 0.04 | 0.02–0.20 |
+| Diabetes RMSE | 0.87 | 0.80–0.95 |
+| Obesity ROC-AUC | 0.9996 | 0.997–1.000 |
 
 ---
 
 ## Results
 
-### Food Insecurity Predictions
+| Task | Nested CV | 20% validation split | How to read it |
+|---|---|---|---|
+| Diabetes prevalence | RMSE 1.02 ± 0.06, MAE 0.78 | RMSE 1.05, MAE 0.81, **R² 0.62** | The meaningful result |
+| Food insecurity | RMSE 0.06 ± 0.07, MAE 0.005 | RMSE 0.19, MAE 0.02, R² 0.994 | Inflated: mostly identifies the state |
+| Obesity hotspot | ROC-AUC 0.9995, PR-AUC 0.997 | 503 of 503 correct | Inflated: features include past obesity |
 
-- **Validation RMSE**: ~0.45% (varies with fold)
-- **Validation MAE**: ~0.32%
-- **R²**: ~0.62
+RMSE and MAE are in percentage points.
 
-**Top Predictors**:
-- WIC participation among women (54.4%)
-- School breakfast program participation (12.9%)
-- Historical food insecurity (12.9%)
+### Why two of the scores are too good
 
-### Diabetes Predictions
+**Food insecurity.** The target is a state-level estimate repeated for every county in the state, and the top features are largely state-level program figures too. Random folds put counties from the same state in both training and validation, so the model mostly learns which state a county is in. The R² of 0.994 does not show that county-level food insecurity can be predicted. A fair test would group the folds by state.
 
-- **Validation RMSE**: ~1.05%
-- **Validation MAE**: ~0.81%
-- **R²**: ~0.62
+**Obesity hotspots.** The label is a threshold on the 2022 obesity rate, and the features include the county's 2017 obesity rate. Obesity rates change slowly, so this is closer to a lookup than a prediction. A fair test would drop earlier obesity measures or predict the change.
 
-**Top Predictors**:
-- Prevalence of diabetes in 2015 (59.8%)
-- SNAP benefits per capita (3.3%)
-- Obesity rate among adults (2.6%)
-
-### Obesity Hotspot Classification
-
-- **Validation ROC-AUC**: ~1.00
-- **Validation PR-AUC**: High
-- **Precision & Recall**: Perfect (100%) at threshold 0.5
-
-The obesity label exhibits strong linear separability after PCA reduction, enabling near-perfect classification.
+**Diabetes** is the result to judge the project by. Its top features are the 2015 diabetes rate (59.8% of importance), SNAP benefits per capita (3.3%) and the 2017 adult obesity rate (2.6%), so much of the signal is the earlier diabetes rate.
 
 ---
 
@@ -176,17 +162,11 @@ Contains:
 
 ---
 
-## Key Insights & Implications
+## Takeaways
 
-1. **Food Assistance Programs Drive Food Insecurity**: WIC and school breakfast participation are the strongest predictors, highlighting the protective effect of social safety nets.
-
-2. **Chronic Disease Interconnection**: Diabetes and obesity are highly correlated; counties with high diabetes prevalence tend to be classified as obesity hotspots.
-
-3. **Socioeconomic Clustering**: K-means identified four distinct county phenotypes, enabling targeted policy interventions for high-risk groups.
-
-4. **Model Stability**: Bootstrap analysis and feature importance CV values demonstrate reproducible, reliable predictions across resamples.
-
-5. **Interpretability vs. Accuracy Trade-off**: While logistic regression achieved perfect obesity classification, decision tree-based models (Random Forest, Gradient Boosting) provided richer feature importance insights for regression tasks.
+1. **Check what a high score is made of.** Two of the three tasks scored near-perfectly because of how the targets and features were built, not because the problem was solved.
+2. **Split by the level the target varies at.** A state-level target needs folds grouped by state.
+3. **Feature importance is not causation.** Assistance-program participation is the strongest predictor of food insecurity here, but this analysis cannot say whether those programs raise or lower it.
 
 ---
 
@@ -209,8 +189,8 @@ Contains:
 
 ---
 
-## Author
+## Authors
 
-Akshay
+Akshay Patel, Mahfuza Maisha Mouri and Juan Marino
 
 ---
