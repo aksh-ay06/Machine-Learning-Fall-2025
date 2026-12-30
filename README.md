@@ -8,13 +8,13 @@ This project applies machine learning techniques to predict three key public hea
 2. **Diabetes Prevalence (2019)** – Regression task predicting the percentage of adults with diabetes
 3. **Obesity Hotspots** – Binary classification task identifying counties with elevated obesity rates
 
-The analysis leverages socioeconomic, demographic, and food-access indicators from the USDA Food Access Research Atlas and related county-level datasets.
+The analysis leverages socioeconomic, demographic, and food-access indicators from the USDA Food Environment Atlas and related county-level datasets.
 
 ---
 
 ## Dataset
 
-- **Training Set**: 2,508 counties with 276–288 features (depending on target variable)
+- **Training Set**: 2,514 counties. Each task uses those with a known target and features from the target's year or earlier: 2,508 counties and 276 features for food insecurity, 2,495 and 207 for diabetes, 2,514 and 288 for obesity
 - **Test Set**: 623 counties for generating final predictions
 - **Features**: Mixed indicators across multiple categories:
   - **Access & Proximity**: Food store availability, low-access populations
